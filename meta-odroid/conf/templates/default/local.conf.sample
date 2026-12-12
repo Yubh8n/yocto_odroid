@@ -295,12 +295,20 @@ PREFERRED_PROVIDER_virtual/kernel = "linux-yocto-rt"
 # Reachable as odroid-n2.local over mDNS
 hostname:pn-base-files = "odroid-n2"
 
-# 8 recipes x 8 make jobs keeps a 12-core / 32 GB PC usable
-BB_NUMBER_THREADS = "8"
-PARALLEL_MAKE = "-j 8"
+# Sized for WSL limited to 6 CPUs / 12 GB (see %UserProfile%\.wslconfig), so the PC
+# stays usable for gaming during a build. 4 recipes x 6 make jobs fits that RAM.
+BB_NUMBER_THREADS = "4"
+PARALLEL_MAKE = "-j 6"
 
 # Delete per-recipe work dirs after each recipe builds: saves tens of GB
 INHERIT += "rm_work"
 
 # Dev conveniences: passwordless root login on serial + SSH. Remove for production.
 EXTRA_IMAGE_FEATURES += "allow-empty-password empty-root-password allow-root-login post-install-logging"
+
+# A/B updates with RAUC (meta-rauc). Bundle signing keys live next to the build
+# directory, outside git: create them once with scripts/rauc-dev-keys.sh.
+# Keep them: boards only accept bundles signed by the CA they were built with.
+DISTRO_FEATURES:append = " rauc"
+RAUC_KEY_FILE = "${TOPDIR}/../rauc-keys/development-1.key.pem"
+RAUC_CERT_FILE = "${TOPDIR}/../rauc-keys/development-1.cert.pem"

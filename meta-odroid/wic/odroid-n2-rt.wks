@@ -1,7 +1,0 @@
-# Based on meta-meson's sdimage-meson.wks, plus a persistent /data partition.
-# U-Boot is written into the first 4 MiB by meta-meson's image_types_meson.
-part /boot --source bootimg-partition --fstype=vfat --label boot --active --align 4096 --size 64 --sourceparams="loader=u-boot" --use-uuid
-part /     --source rootfs --fstype=ext4 --label root --align 4096 --use-uuid
-part /data --fstype=ext4 --label data --align 4096 --size 1024M --use-uuid --fsoptions "defaults,noatime"
-
-bootloader --ptable msdos --append="console=ttyAML0,115200"

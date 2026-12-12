@@ -9,5 +9,6 @@ BBLAYERS ?= " \
   ##OEROOT##/meta \
   ##OEROOT##/meta-poky \
   ##OEROOT##/../meta-meson \
+  ##OEROOT##/../meta-rauc \
   ##OEROOT##/../meta-odroid \
   "

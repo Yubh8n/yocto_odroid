@@ -11,3 +11,6 @@ include cfg/usb-mass-storage.scc
 
 # Low-latency tuning (meta-odroid)
 kconf non-hardware odroid-rt-tuning.cfg
+
+# A/B updates: what RAUC needs (loop, squashfs, dm-verity)
+kconf non-hardware odroid-rauc.cfg

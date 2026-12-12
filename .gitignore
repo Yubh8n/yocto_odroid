@@ -4,6 +4,8 @@
 /out/
 /downloads/
 /sstate-cache/
+# RAUC signing keys (scripts/rauc-dev-keys.sh): private, never commit
+/rauc-keys/
 *.log
 
 # Editor / machine-specific

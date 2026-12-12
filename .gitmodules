@@ -6,3 +6,7 @@
 	path = meta-meson
 	url = https://github.com/superna9999/meta-meson
 	branch = scarthgap
+[submodule "meta-rauc"]
+	path = meta-rauc
+	url = https://github.com/rauc/meta-rauc.git
+	branch = scarthgap

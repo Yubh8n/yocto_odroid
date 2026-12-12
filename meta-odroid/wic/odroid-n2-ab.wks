@@ -1,0 +1,18 @@
+# A/B layout for RAUC updates.
+# U-Boot is written into the first 4 MiB by meta-meson's image_types_meson, and its
+# environment is at 3 MiB / 3.5 MiB (see odroid-ab-env.cfg), so partitions start at >= 4 MiB.
+# The partition table must be MBR (msdos): the Amlogic boot ROM reads U-Boot from
+# sector 1, where a GPT header would sit. MBR allows 4 primary partitions: exactly enough.
+#
+# 1 boot      vfat, only boot.scr (the A/B logic). No mount point: Linux doesn't need it.
+# 2 rootfs A  ext4, read-only root incl. /boot/fitImage
+# 3 rootfs B  ext4, same image initially, so both slots can boot from day one
+# 4 data      ext4, mounted at /data: persistent and writable, shared by both slots
+part --source bootimg-partition --fstype=vfat --label boot --active --align 4096 --fixed-size 32M --use-uuid
+part --source rootfs --fstype=ext4 --label rootfs_a --align 4096 --fixed-size 512M --use-uuid
+part --source rootfs --fstype=ext4 --label rootfs_b --align 4096 --fixed-size 512M --use-uuid
+# No mount point here on purpose: the fstab line for /data comes from the image recipe
+# (LABEL=data), so it is also in the rootfs of update bundles, which wic never touches.
+part --fstype=ext4 --label data --align 4096 --fixed-size 1024M --use-uuid
+
+bootloader --ptable msdos

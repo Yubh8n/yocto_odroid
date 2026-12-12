@@ -18,7 +18,8 @@ for running real-time workloads on dedicated CPU cores.
   If mDNS fails, scan the LAN for MAC prefix `00:1e:06` (Hardkernel).
 - On the mainline kernel the eMMC is `mmcblk1`, the SD card `mmcblk0`
   (Hardkernel's 4.9 kernel used the opposite numbering).
-- The image's userland is BusyBox: no `pkill`, minimal `ip`, `ps` without `-eo`.
+- The image's userland is BusyBox: no `pkill`, minimal `ip`, `ps` without `-eo`, `head` without `-c`
+  (use `dd bs=4M count=N`), `od` without `-A`, `dd` without `conv=fsync`.
 
 ## Repository layout
 - **Plain BitBake only, no kas** (user's choice: must match their Yocto setup at work).
@@ -50,7 +51,20 @@ for running real-time workloads on dedicated CPU cores.
 - **Windows / Docker**: Dev Container (see README). The build dir lives in the Docker
   volume **`odroid-yocto-work`** at `/work/build`. **Never build on NTFS** (case-insensitive, slow).
   `.gitattributes` forces LF: CRLF breaks sh scripts (e.g. `dropbear.default`) and BitBake files.
-- Parallelism: **8 threads / `-j 8`** (in local.conf; never edit layer.conf of a submodule: the user once put it in meta-meson's layer.conf). The default (12 x 12 on the 12-core PC) froze the desktop.
+  That `.gitattributes` does **not** cover the submodules: a Windows checkout left every file in
+  `poky/` and `meta-meson/` CRLF/mode-changed ("-dirty"). Check with
+  `git -C meta-meson -c core.fileMode=false diff --ignore-cr-at-eol --stat` (empty = only EOL/mode),
+  then fix with `git submodule foreach 'git config core.autocrlf false; git config core.fileMode false; git checkout -- .'`
+  (done 2026-12-12; discards real edits in the submodules too, so check first).
+  The same checkout had `core.symlinks=false`: poky's 26 symlinks were plain text files, and
+  binutils-cross failed with `configure: error: could not determine ar interface`
+  (`scripts/cross-intercept/ar` -> `../native-intercept/ar`). Fixed 2026-12-12 with
+  `git -C poky config core.symlinks true` and re-checking out the mode-120000 files. The repo is on
+  C: (9p/drvfs with `metadata`), where symlinks do work.
+  WSL is limited to 6 CPUs / 12 GB via `%UserProfile%\.wslconfig` (so the PC stays usable for gaming);
+  the template uses 4 threads / `-j 6` for that. Run bitbake under `nice -n 19 ionice -c3`.
+- Parallelism: **8 threads / `-j 8`** on the Linux PC (its hand-edited local.conf); the template now has
+  4 / `-j 6` for WSL (see above). Set it in local.conf, never in the layer.conf of a submodule (the user once put it in meta-meson's layer.conf). The default (12 x 12 on the 12-core PC) froze the desktop.
 - Shell is **zsh** on the Linux PC: unquoted `$VAR` doesn't word-split; wrap multi-arg scripts in `bash`.
 - Timing reference: first full build ~1.5 h (12 cores, 8 threads); kernel-only rebuilds ~15-30 min.
 
@@ -58,17 +72,73 @@ for running real-time workloads on dedicated CPU cores.
 - First flash: write `*.wic.bz2` to SD/eMMC from a PC (`bmaptool copy`, or balenaEtcher on Windows).
 - **Re-flashing the eMMC over the network** (no screwdriver), done 2026-12-12 and it worked:
   copy `.wic.bz2` into `/dev/shm` on the board, verify the sha256, `sync; echo u > /proc/sysrq-trigger`
-  (remounts everything read-only), `bzcat | dd of=/dev/mmcblkX bs=4M conv=fsync`, read back and
+  (remounts everything read-only), `bzcat | dd of=/dev/mmcblkX bs=4M; sync`, then
+  `echo 3 > /proc/sys/vm/drop_caches` (so the read-back hits the eMMC, not the page cache), read back and
   compare the sha256 of the first `ImageSize` bytes (from the `.bmap`), then `echo b > /proc/sysrq-trigger`.
+  The board's BusyBox `dd` rejects `conv=fsync` (prints usage, writes nothing): use `; sync` instead.
+  **When overwriting the eMMC the board is running from** (2026-12-12): once `dd` is done (and the caches
+  are dropped), every new command lookup hits the *new* filesystem, so `head`, `sha256sum` and even new SSH logins fail
+  ("command not found", "Connection closed"), and `echo b` can't be sent: a 12 V power-cycle is needed.
+  Fix: run everything from a RAM copy of BusyBox in **one** SSH session, including
+  `echo b > /proc/sysrq-trigger` (the shell's `echo` is a builtin).
+  **`scripts/flash-emmc.sh [-y] [image.wic.bz2]`** does all of this (written 2026-12-12, not yet run on
+  the board): BusyBox is dynamic, so it copies `busybox` + `ld-linux-aarch64.so.1`, `libc.so.6`, `libm.so.6`
+  into a tmpfs at `/dev/shm/flash` and runs it via the loader. It uploads with `ssh "cat > …"`, because
+  OpenSSH's scp uses SFTP, which dropbear lacks. It verifies, reboots, and waits for the board to come back.
   Always confirm with the user first: it erases the eMMC.
 - The SD and eMMC copies of an image share PARTUUIDs; don't leave both inserted.
 
 ## Status (2026-12-12)
-- eMMC runs `core-image-base` + RT kernel + read-only root (verified: `PREEMPT_RT`, `/` ro, mDNS, SSH).
+- The previous eMMC image was `core-image-base` + RT kernel + read-only root (verified: `PREEMPT_RT`, `/` ro, mDNS, SSH).
+- 2026-12-12: `odroid-rt-image` was built (in WSL) and dd'd to the eMMC over SSH. dd completed
+  (`0+64325 records`, source sha verified), but after the power-cycle the board showed **no SSH on the LAN
+  and no mDNS**, and the **blue LED stays off**. The kernel has LEDS_TRIGGER_HEARTBEAT and the N2 DT uses
+  heartbeat on the blue LED, so off means the kernel never ran or crashed early. The kernel has DRM_MESON +
+  FRAMEBUFFER_CONSOLE, so `console=tty0` in extlinux.conf shows boot messages on HDMI. The image itself looked
+  fine on inspection (partitions, extlinux.conf with RT cmdline, U-Boot in first 4 MiB, fstab, interfaces).
+  **Root cause (found by booting the same image from SD):** the eMMC was byte-identical to the image except
+  for the root partition's ext4 superblock (block 0), which held the **old** filesystem's superblock
+  (UUID aff6cda3…, old size). The old root fs, still mounted ro while dd overwrote it, hit errors once the
+  caches were dropped. ext4 saves error info to the superblock even on ro mounts, so it wrote the old superblock back
+  (same partition offset in both images). Result: "journal superblock is corrupt", kernel can't mount root, LED off.
+  **So scripts/flash-emmc.sh as written can hit the same problem** when flashing the eMMC the board runs from.
+  Safe way: flash the eMMC from an SD-booted system (unmount the eMMC's /boot first, see PARTUUID clash).
+  The eMMC's U-Boot boot order is `mmc0 mmc1` = **SD first**, so an inserted SD card wins (pull it to boot the eMMC).
+  The SD-booted image (2026-12-12) verified: PREEMPT_RT, isolated 4-5, nohz_full 4-5, governor performance.
+  Then the eMMC was re-flashed **from the SD-booted system** (after `umount /boot`): full sha256 matched, e2fsck clean.
+  **eMMC now runs `odroid-rt-image`** (verified: PREEMPT_RT, isolated 4-5, nohz_full 4-5, performance governor,
+  HDMI console works). `/data` not mounted yet (missing mount point, fix not built yet).
+- `cyclictest -m -p 95 -i 200 -t 2 -a 4,5 -D 300 -h 400`, hackbench loop on cpu0-3 (2026-12-12):
+  **min 3, avg 7, max 44 / 48 us, no overflows >400 us**. The ~1.7 ms spikes of the baseline are gone.
+- Bug found: the rootfs had no `/data` mount point (wic adds the fstab line only). Fixed in
+  `odroid-rt-image.bb` (ROOTFS_POSTPROCESS_COMMAND), **not yet rebuilt**.
 - Baseline `cyclictest` (60 s, hackbench load, *before* isolation/tuning): max 28-51 us on 4 CPUs,
   ~1.7 ms spikes on cpu0 and cpu4 (suspected schedutil/firmware DVFS).
-- `odroid-rt-image` (isolation, governor, /data, persistent SSH key) is written and parse/config-checked
-  but **not yet built or flashed**. Next: build, flash over network, `cyclictest -a 4,5` for 5+ min, compare.
+- Next: rebuild with the /data fix and flash it safely (from SD, or after A/B is in place).
+- **A/B updates with RAUC: built and running since 2026-12-12** (flashed from the SD-booted system, sha verified).
+  Verified on the board: boots slot A via boot.scr (`rauc.slot=A`), `rauc status` A booted + good, B good,
+  `fw_printenv` BOOT_ORDER=A B, A_LEFT=3 after rauc-mark-good (U-Boot env read/write works both ways),
+  `/data` mounted (mmcblk1p4), SSH host key persists in /data/dropbear, RT isolation + governor unchanged.
+  **First real update worked (2026-12-12):** `scripts/rauc-update.sh` installed the 41 MB bundle into B
+  (signature verified), rebooted by itself into B (`BOOT_ORDER=B A`, both good). /data and the SSH host key
+  survived (no host-key warning). Not yet tested: the fallback to the other slot after 3 failed boots.
+  - `meta-rauc` submodule (scarthgap). `DISTRO_FEATURES += rauc`; keys via `scripts/rauc-dev-keys.sh` in
+    `${TOPDIR}/../rauc-keys` (= /work/rauc-keys, outside git; local.conf RAUC_KEY_FILE/RAUC_CERT_FILE).
+  - U-Boot (`recipes-bsp/u-boot`): env raw on the boot medium at 0x300000 + redundant 0x380000, size 0x2000
+    (`mmc_get_env_dev`: eMMC -> mmc 1, SD -> mmc 0). Adds `setexpr`. `/etc/fw_env.config` -> /dev/mmcblk1.
+  - `boot.scr` (`recipes-bsp/odroid-boot-script`): BOOT_ORDER / BOOT_A_LEFT / BOOT_B_LEFT, loads
+    `/boot/fitImage` from the slot's ext4, `rauc.slot=A|B`. **The kernel cmdline now lives there**
+    (ODROID_KERNEL_ARGS, adds `panic=5 console=tty0`); `APPEND` in the image recipe is gone.
+  - `wic/odroid-n2-ab.wks`: 1 boot vfat 32M (boot.scr only) | 2 rootfs A 512M | 3 rootfs B 512M | 4 data 1G.
+    MBR (Amlogic needs sector 1), so exactly 4 primaries. `/data` mounted via `LABEL=data` from the image
+    recipe's fstab, not by wic (wic doesn't patch the bundle's ext4, and its UUIDs change per build).
+  - Kernel: `odroid-kmeta/bsp/odroid-rauc.cfg` (loop, squashfs, dm-verity): meta-rauc's fragment only
+    applies to linux-yocto, not linux-yocto-rt.
+  - RAUC `system.conf`: slots /dev/mmcblk1p2 (A), p3 (B), `mountprefix=/run/rauc`, `data-directory=/data/rauc`,
+    verity bundles only. Bundle recipe `odroid-rt-bundle` -> `.raucb`. Install: `scripts/rauc-update.sh`.
+  - Changing to the A/B layout needs ONE full flash of the .wic, done from an SD-booted system (see above).
+  - Later: hardware watchdog daemon (driver MESON_GXBB_WATCHDOG=y already built in) for hangs without a panic.
+- `bitbake -e`/parse are slow in the container: the layers are on C: (9p mount), each run re-stats all recipes.
 
 ## Working with the user
 - The user wants to **run builds themselves**: prepare and verify config (parse, short tasks like

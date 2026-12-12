@@ -1,4 +1,4 @@
-SUMMARY = "ODROID-N2 real-time image: PREEMPT_RT kernel, read-only root, persistent /data"
+SUMMARY = "ODROID-N2 real-time image: PREEMPT_RT kernel, read-only root, A/B updates (RAUC), persistent /data"
 LICENSE = "MIT"
 
 require recipes-core/images/core-image-base.bb
@@ -8,14 +8,31 @@ IMAGE_FEATURES += "read-only-rootfs ssh-server-dropbear"
 
 IMAGE_INSTALL += "avahi-daemon rt-tests e2fsprogs-e2fsck"
 
-# Partition layout: boot + root + 1 GiB /data (see wic/odroid-n2-rt.wks)
-WKS_FILE = "odroid-n2-rt.wks"
+# A/B updates:
+#   rauc            installs update bundles into the inactive slot; pulls in
+#                   rauc-mark-good (marks the slot good after a successful boot)
+#                   and fw_printenv/fw_setenv (to talk to U-Boot's environment)
+#   u-boot-env      /etc/fw_env.config: where U-Boot's environment is
+#   kernel-image    the fitImage in /boot: U-Boot loads the kernel from the slot,
+#                   so kernel and userland are updated together
+IMAGE_INSTALL += "rauc u-boot-env kernel-image-${@d.getVar('KERNEL_IMAGETYPE').lower()}"
 
-# Kernel command line for low latency:
-#   cpu0-1 = Cortex-A53, cpu2-5 = Cortex-A73.
-#   cpu4-5 are reserved for real-time work: no load balancing, no timer tick,
-#   no RCU callbacks, no device IRQs. Everything else runs on cpu0-3.
-#   Fixed max CPU clock avoids firmware frequency switches (latency spikes).
-APPEND += "cpufreq.default_governor=performance \
-           isolcpus=nohz,domain,managed_irq,4,5 nohz_full=4,5 rcu_nocbs=4,5 \
-           irqaffinity=0-3"
+# Partition layout: boot.scr + rootfs A + rootfs B + 1 GiB /data (see wic/odroid-n2-ab.wks)
+WKS_FILE = "odroid-n2-ab.wks"
+# The boot partition only holds the A/B boot script. The kernel is in each rootfs.
+# (The kernel command line is in the boot script: odroid-boot-script.bb)
+IMAGE_BOOT_FILES = "boot.scr"
+do_image_wic[depends] += "odroid-boot-script:do_deploy"
+
+# The ext4 image is what goes into an update bundle (odroid-rt-bundle.bb)
+IMAGE_FSTYPES += "ext4"
+
+# /data: mount point and fstab line, both in the rootfs itself. On a read-only root
+# the mount point can't be created at boot. The fstab line must not come from wic:
+# wic only patches the copies in the .wic file, not the .ext4 that goes into update
+# bundles, and its UUIDs change with every build. So mount by label.
+setup_data_partition() {
+    install -d -m 0755 ${IMAGE_ROOTFS}/data
+    printf 'LABEL=data\t/data\text4\tdefaults,noatime\t0\t0\n' >> ${IMAGE_ROOTFS}${sysconfdir}/fstab
+}
+ROOTFS_POSTPROCESS_COMMAND += "setup_data_partition;"
