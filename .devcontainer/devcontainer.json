@@ -1,0 +1,27 @@
+// VS Code: Ctrl+Shift+P -> "Dev Containers: Reopen in Container"
+// (after changing the Dockerfile: "Dev Containers: Rebuild Container")
+//
+// The repo is mounted at /repo. The BitBake build dir goes in the Docker volume
+// "odroid-yocto-work" at /work: a Linux filesystem, because Yocto does not work on NTFS.
+{
+  "name": "odroid-yocto",
+  "build": { "dockerfile": "Dockerfile" },
+
+  "workspaceMount": "source=${localWorkspaceFolder},target=/repo,type=bind",
+  "workspaceFolder": "/repo",
+  "mounts": ["source=odroid-yocto-work,target=/work,type=volume"],
+
+  "containerUser": "ubuntu",
+  "remoteUser": "ubuntu",
+  "updateRemoteUserUID": true,
+  "init": true,
+
+  "postCreateCommand": "git submodule update --init",
+  "postStartCommand": "sudo chown ubuntu:ubuntu /work",
+
+  "customizations": {
+    "vscode": {
+      "extensions": ["yocto-project.yocto-bitbake"]
+    }
+  }
+}

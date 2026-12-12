@@ -1,0 +1,5 @@
+# Yocto metadata, shell scripts and init files must keep LF line endings,
+# even when cloned on Windows (CRLF breaks sh scripts and BitBake files).
+* text=auto eol=lf
+*.png binary
+*.jpg binary

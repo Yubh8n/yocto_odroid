@@ -1,0 +1,9 @@
+
+### ODROID-N2 build environment ###
+
+Build the image:
+    bitbake odroid-rt-image
+
+Output:
+    tmp/deploy/images/hardkernel-odroidn2/odroid-rt-image-hardkernel-odroidn2.wic.bz2
+

@@ -1,0 +1,8 @@
+[submodule "poky"]
+	path = poky
+	url = https://git.yoctoproject.org/poky
+	branch = scarthgap
+[submodule "meta-meson"]
+	path = meta-meson
+	url = https://github.com/superna9999/meta-meson
+	branch = scarthgap

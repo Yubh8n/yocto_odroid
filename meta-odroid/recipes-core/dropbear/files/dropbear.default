@@ -1,0 +1,6 @@
+# Disallow root logins by default
+DROPBEAR_EXTRA_ARGS="-w"
+
+# Read-only root: keep the host key on persistent /data if it is mounted,
+# otherwise fall back to RAM (new key every boot, but SSH still works).
+DROPBEAR_RSAKEY_DIR=$(grep -qs ' /data ' /proc/mounts && echo /data/dropbear || echo /var/lib/dropbear)

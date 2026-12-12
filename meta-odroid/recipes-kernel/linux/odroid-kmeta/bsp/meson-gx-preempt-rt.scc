@@ -1,0 +1,13 @@
+define KMACHINE meson-gx
+define KTYPE preempt-rt
+define KARCH arm64
+
+include ktypes/preempt-rt/preempt-rt.scc
+
+# Hardware config shipped by meta-meson (meson64-kmeta/bsp/meson-gx.cfg)
+kconf hardware bsp/meson-gx.cfg
+
+include cfg/usb-mass-storage.scc
+
+# Low-latency tuning (meta-odroid)
+kconf non-hardware odroid-rt-tuning.cfg
