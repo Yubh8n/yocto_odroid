@@ -138,6 +138,19 @@ for running real-time workloads on dedicated CPU cores.
     verity bundles only. Bundle recipe `odroid-rt-bundle` -> `.raucb`. Install: `scripts/rauc-update.sh`.
   - Changing to the A/B layout needs ONE full flash of the .wic, done from an SD-booted system (see above).
   - Later: hardware watchdog daemon (driver MESON_GXBB_WATCHDOG=y already built in) for hangs without a panic.
+- **ROS 2 Jazzy (user's choice 2026-12-12: Jazzy, `ros-core` + own nodes later): built and running since 2026-12-13.** Flashed from the SD-booted system (full sha256 + e2fsck verified). Verified: boots slot A, `rauc status` A+B good, /data mounted, `ros2 run demo_nodes_py talker` + `demo_nodes_cpp listener` exchange messages on the board. Rootfs ~315 MB of 2 GiB. The clock is wrong (2018: no RTC battery/NTP), so log timestamps are off; NTP not added yet.
+  - Submodules `meta-ros` and `meta-openembedded` (scarthgap; meta-ros scarthgap+jazzy supported to Apr 2028).
+    Layers: meta-oe, meta-python, meta-multimedia, meta-networking, meta-ros-common, meta-ros2, meta-ros2-jazzy
+    (that's all LAYERDEPENDS needs; meta-ros CI's qt/clang/realsense/lts-mixins layers are optional).
+    Including meta-ros2-jazzy selects Jazzy (no ROS_DISTRO variable). ROS lives in /opt/ros/jazzy.
+  - Image: `ros-core demo-nodes-cpp demo-nodes-py odroid-ros-env`. `ros-core` also pulls build tools
+    (cmake, gtest, linters) onto the target. A slimmer set (rclcpp, rclpy, ros2cli, launch-ros, rmw-fastrtps)
+    is possible later.
+  - `odroid-ros-env`: /etc/profile.d/ros2.sh sources /opt/ros/jazzy/setup.sh; ROS_HOME=/data/ros,
+    ROS_LOG_DIR=/var/log/ros (tmpfs), because the root is read-only.
+  - Slots grown to **2 GiB each, /data 4 GiB** (was 512M/512M/1G): flashed 2026-12-13. The eMMC is 31 GB; ~23 GB is still unpartitioned (could grow /data later).
+    `IMAGE_ROOTFS_MAXSIZE` = 2 GiB fails the build if the rootfs wouldn't fit a slot.
+  - RT: DDS/ROS threads run on cpu0-3 (isolcpus). Real-time nodes must be pinned to 4-5 (taskset/affinity).
 - `bitbake -e`/parse are slow in the container: the layers are on C: (9p mount), each run re-stats all recipes.
 
 ## Working with the user

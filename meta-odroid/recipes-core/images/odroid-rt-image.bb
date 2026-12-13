@@ -1,4 +1,4 @@
-SUMMARY = "ODROID-N2 real-time image: PREEMPT_RT kernel, read-only root, A/B updates (RAUC), persistent /data"
+SUMMARY = "ODROID-N2 real-time image: PREEMPT_RT kernel, ROS 2 Jazzy, read-only root, A/B updates (RAUC), persistent /data"
 LICENSE = "MIT"
 
 require recipes-core/images/core-image-base.bb
@@ -16,6 +16,16 @@ IMAGE_INSTALL += "avahi-daemon rt-tests e2fsprogs-e2fsck"
 #   kernel-image    the fitImage in /boot: U-Boot loads the kernel from the slot,
 #                   so kernel and userland are updated together
 IMAGE_INSTALL += "rauc u-boot-env kernel-image-${@d.getVar('KERNEL_IMAGETYPE').lower()}"
+
+# ROS 2 Jazzy (meta-ros), installed in /opt/ros/jazzy like on Ubuntu:
+#   ros-core          rclcpp, rclpy, launch, the ros2 CLI, Fast DDS (default RMW)
+#   demo-nodes-*      talker/listener, to check that ROS works
+#   odroid-ros-env    /etc/profile.d/ros2.sh: sources the setup, ROS_HOME on /data
+IMAGE_INSTALL += "ros-core demo-nodes-cpp demo-nodes-py odroid-ros-env"
+
+# The rootfs must fit into a slot (wic/odroid-n2-ab.wks), or RAUC would reject
+# the bundle on the board. Fail the build instead. (In KiB.)
+IMAGE_ROOTFS_MAXSIZE = "2097152"
 
 # Partition layout: boot.scr + rootfs A + rootfs B + 1 GiB /data (see wic/odroid-n2-ab.wks)
 WKS_FILE = "odroid-n2-ab.wks"

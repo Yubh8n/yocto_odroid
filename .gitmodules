@@ -10,3 +10,11 @@
 	path = meta-rauc
 	url = https://github.com/rauc/meta-rauc.git
 	branch = scarthgap
+[submodule "meta-ros"]
+	path = meta-ros
+	url = https://github.com/ros/meta-ros.git
+	branch = scarthgap
+[submodule "meta-openembedded"]
+	path = meta-openembedded
+	url = https://git.openembedded.org/meta-openembedded
+	branch = scarthgap
