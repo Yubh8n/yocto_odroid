@@ -46,7 +46,7 @@ IMG=$(readlink -f "$IMG")
 BMAP=${IMG%.bz2}.bmap
 [ -f "$IMG" ] && [ -f "$BMAP" ] || { echo "Need both $IMG and $BMAP" >&2; exit 1; }
 
-SSH_OPTS=(-o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=6 -o BatchMode=yes)
+SSH_OPTS=(-o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=6 -o BatchMode=yes -o StrictHostKeyChecking=accept-new)
 ssh_b() { ssh "${SSH_OPTS[@]}" "$BOARD" "$@"; }
 step() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 

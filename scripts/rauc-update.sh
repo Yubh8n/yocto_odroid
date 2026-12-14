@@ -36,7 +36,7 @@ else
 fi
 BUNDLE=$(readlink -f "$BUNDLE")
 
-SSH_OPTS=(-o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=6 -o BatchMode=yes)
+SSH_OPTS=(-o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=6 -o BatchMode=yes -o StrictHostKeyChecking=accept-new)
 ssh_b() { ssh "${SSH_OPTS[@]}" "$BOARD" "$@"; }
 step() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 

@@ -22,7 +22,7 @@ for running real-time workloads on dedicated CPU cores.
   (use `dd bs=4M count=N`), `od` without `-A`, `dd` without `conv=fsync`.
 - LAN is `192.168.73.0/24`, router/DNS `192.168.73.1`. `odroid-rt-image` has **fixed IPs**: eth0 `192.168.73.116`,
   wlan0 `192.168.73.117` (eth0 preferred by route metric; `ignore_routes_with_linkdown` falls back to WiFi when
-  unplugged); until that build is on the board it uses DHCP (was .116). mDNS does **not** resolve inside the
+  unplugged). mDNS does **not** resolve inside the
   Linux PC's Dev Container: use the IP, or scan port 22 for the `dropbear` banner. The host key persists in
   /data, but the Linux PC container's known_hosts has an older key for .116 (stale, not an attack).
 - **USB WiFi stick** (added 2026-12-14): `07d1:3c0a` D-Link/Ralink "11n Adapter" -> kernel driver `rt2800usb`
@@ -34,7 +34,11 @@ for running real-time workloads on dedicated CPU cores.
   with backticks/quotes: hence the Python postfunc (+ `vardeps`, since postfuncs aren't in the signature).
   **local.conf is per build dir and not in git**: every build dir (WSL `/work/build`, `build-native`) needs
   its own `ODROID_WIFI_SSID` / `ODROID_WIFI_PSK` lines, or the image has no WiFi network (bitbake warns).
-  2026-12-14: added + parse-checked on the Linux PC, **not yet built**; next: build in WSL, update via RAUC bundle.
+  **Built in WSL and installed via RAUC 2026-12-14** (slot B, together with ROS): eth0 .116 and wlan0 .117 both
+  answer SSH, wlan0 associated (-25 dBm, 144 Mbit/s), routes metric 10/20. Cable-pull failover verified: eth0 routes
+  go `dead`, traffic (gateway, internet, DNS) moves to wlan0.
+  `rauc-update.sh`/`flash-emmc.sh` use `StrictHostKeyChecking=accept-new` (BatchMode can't prompt for a new key).
+  mDNS can take a few seconds after boot: `rauc-update.sh`'s final status may fail to resolve; use the IP.
 - The **CP2102 USB-UART** on the board's USB (1-1.3) is the user's NodeMCU energy monitor, only powered from
   the N2. **Not ours: never touch it** (no console, no driver changes for it).
 
