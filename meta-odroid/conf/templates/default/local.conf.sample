@@ -312,3 +312,10 @@ EXTRA_IMAGE_FEATURES += "allow-empty-password empty-root-password allow-root-log
 DISTRO_FEATURES:append = " rauc"
 RAUC_KEY_FILE = "${TOPDIR}/../rauc-keys/development-1.key.pem"
 RAUC_CERT_FILE = "${TOPDIR}/../rauc-keys/development-1.cert.pem"
+
+# Network (meta-odroid). Fixed IPs default to eth0 192.168.73.116, wlan0 .117,
+# gateway/DNS 192.168.73.1; override with ODROID_ETH_IP, ODROID_WIFI_IP, ODROID_GATEWAY, ODROID_DNS.
+# WiFi network baked into the image. Fill in here only: this file is not in git.
+# The PSK may also be the 64-hex key from `wpa_passphrase <ssid> <password>`.
+#ODROID_WIFI_SSID = ""
+#ODROID_WIFI_PSK = ""

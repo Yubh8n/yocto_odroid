@@ -1,0 +1,30 @@
+# /etc/network/interfaces -- configuration file for ifup(8), ifdown(8)
+# meta-odroid: fixed addresses. The @...@ values come from ODROID_* variables
+# (defaults in init-ifupdown_%.bbappend, override in local.conf).
+
+# The loopback interface
+auto lo
+iface lo inet loopback
+
+# Wired: preferred route (lower metric). ignore_routes_with_linkdown makes the
+# kernel skip this route while the cable is unplugged, so traffic uses WiFi.
+auto eth0
+iface eth0 inet static
+	address @ETH_IP@
+	netmask @NETMASK@
+	gateway @GATEWAY@
+	metric 10
+	pre-up echo 1 > /proc/sys/net/ipv4/conf/all/ignore_routes_with_linkdown
+	up echo "nameserver @DNS@" > /etc/resolv.conf
+
+# WiFi (USB stick, rt2800usb). Network name/password: /etc/wpa_supplicant.conf,
+# generated from ODROID_WIFI_SSID / ODROID_WIFI_PSK (wpa-supplicant_%.bbappend).
+auto wlan0
+iface wlan0 inet static
+	address @WIFI_IP@
+	netmask @NETMASK@
+	gateway @GATEWAY@
+	metric 20
+	wpa-driver nl80211
+	wpa-conf /etc/wpa_supplicant.conf
+	up echo "nameserver @DNS@" > /etc/resolv.conf

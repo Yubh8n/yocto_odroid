@@ -14,3 +14,6 @@ kconf non-hardware odroid-rt-tuning.cfg
 
 # A/B updates: what RAUC needs (loop, squashfs, dm-verity)
 kconf non-hardware odroid-rauc.cfg
+
+# USB WiFi stick (rt2800usb)
+kconf hardware odroid-wifi.cfg

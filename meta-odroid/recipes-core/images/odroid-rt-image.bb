@@ -17,6 +17,10 @@ IMAGE_INSTALL += "avahi-daemon rt-tests e2fsprogs-e2fsck"
 #                   so kernel and userland are updated together
 IMAGE_INSTALL += "rauc u-boot-env kernel-image-${@d.getVar('KERNEL_IMAGETYPE').lower()}"
 
+# USB WiFi stick (07d1:3c0a, rt2800usb). The network is baked into /etc/wpa_supplicant.conf
+# from ODROID_WIFI_SSID / ODROID_WIFI_PSK in local.conf (wpa-supplicant_%.bbappend).
+IMAGE_INSTALL += "kernel-module-rt2800usb linux-firmware-ralink wpa-supplicant iw"
+
 # Partition layout: boot.scr + rootfs A + rootfs B + 1 GiB /data (see wic/odroid-n2-ab.wks)
 WKS_FILE = "odroid-n2-ab.wks"
 # The boot partition only holds the A/B boot script. The kernel is in each rootfs.

@@ -20,6 +20,23 @@ for running real-time workloads on dedicated CPU cores.
   (Hardkernel's 4.9 kernel used the opposite numbering).
 - The image's userland is BusyBox: no `pkill`, minimal `ip`, `ps` without `-eo`, `head` without `-c`
   (use `dd bs=4M count=N`), `od` without `-A`, `dd` without `conv=fsync`.
+- LAN is `192.168.73.0/24`, router/DNS `192.168.73.1`. `odroid-rt-image` has **fixed IPs**: eth0 `192.168.73.116`,
+  wlan0 `192.168.73.117` (eth0 preferred by route metric; `ignore_routes_with_linkdown` falls back to WiFi when
+  unplugged); until that build is on the board it uses DHCP (was .116). mDNS does **not** resolve inside the
+  Linux PC's Dev Container: use the IP, or scan port 22 for the `dropbear` banner. The host key persists in
+  /data, but the Linux PC container's known_hosts has an older key for .116 (stale, not an attack).
+- **USB WiFi stick** (added 2026-12-14): `07d1:3c0a` D-Link/Ralink "11n Adapter" -> kernel driver `rt2800usb`
+  (`CONFIG_RT2800USB`, not in meta-meson's config) + firmware `rt2870.bin` (`linux-firmware-ralink`).
+  `iw` and `wpa_supplicant` are already in the image. WiFi network baked into `/etc/wpa_supplicant.conf`
+  from `ODROID_WIFI_SSID` / `ODROID_WIFI_PSK` in **local.conf only (never in git)**; hashing doesn't help, the
+  WPA2 hash itself joins the network. IPs: `ODROID_*` vars in `init-ifupdown_%.bbappend`.
+  BitBake ends a shell function at a column-0 `}` (even in a heredoc), and its shell parser chokes on secrets
+  with backticks/quotes: hence the Python postfunc (+ `vardeps`, since postfuncs aren't in the signature).
+  **local.conf is per build dir and not in git**: every build dir (WSL `/work/build`, `build-native`) needs
+  its own `ODROID_WIFI_SSID` / `ODROID_WIFI_PSK` lines, or the image has no WiFi network (bitbake warns).
+  2026-12-14: added + parse-checked on the Linux PC, **not yet built**; next: build in WSL, update via RAUC bundle.
+- The **CP2102 USB-UART** on the board's USB (1-1.3) is the user's NodeMCU energy monitor, only powered from
+  the N2. **Not ours: never touch it** (no console, no driver changes for it).
 
 ## Repository layout
 - **Plain BitBake only, no kas** (user's choice: must match their Yocto setup at work).
@@ -46,6 +63,8 @@ for running real-time workloads on dedicated CPU cores.
 ## Build environments
 - **Linux PC (Ubuntu 26.04)**: native build in `build-native/` (`source poky/oe-init-build-env build-native;
   bitbake odroid-rt-image`). It predates the templates; its local.conf was edited by hand.
+  **Only usable from the host shell**, not the Dev Container: bblayers.conf and tmp/ hold the host path
+  `/home/cbm/Documents/github/odroid_yocto`, and the container mounts the repo at `/repo`.
   Ubuntu 26.04 isn't a validated host for scarthgap; the warning is harmless so far.
   Host package `liblz4-tool` is now called `lz4`.
 - **Windows / Docker**: Dev Container (see README). The build dir lives in the Docker
@@ -138,6 +157,9 @@ for running real-time workloads on dedicated CPU cores.
     verity bundles only. Bundle recipe `odroid-rt-bundle` -> `.raucb`. Install: `scripts/rauc-update.sh`.
   - Changing to the A/B layout needs ONE full flash of the .wic, done from an SD-booted system (see above).
   - Later: hardware watchdog daemon (driver MESON_GXBB_WATCHDOG=y already built in) for hangs without a panic.
+- The **Linux PC** Dev Container has an empty `/work` volume: no `rauc-keys` (they're only in the Windows
+  Docker volume). Don't run `rauc-dev-keys.sh` there: a new CA means the board rejects bundles (full re-flash).
+  Copy `/work/rauc-keys` over instead if building there.
 - `bitbake -e`/parse are slow in the container: the layers are on C: (9p mount), each run re-stats all recipes.
 
 ## Working with the user
